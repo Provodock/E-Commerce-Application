@@ -1,0 +1,40 @@
+name: Lab 3 Kubernetes (KinD) Deployment
+
+on:
+  push:
+    branches:
+      - '**'
+
+jobs:
+  kubernetes-test:
+    name: Local K8s Cluster Test
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create k8s Kind Cluster
+        uses: helm/kind-action@v1.9.0
+        with:
+          cluster_name: ecommerce-cluster
+
+      - name: Deploy Database and Configuration to KinD
+        run: |
+          kubectl apply -f k8s/configmap.yaml
+          kubectl apply -f k8s/secret.yaml
+          kubectl apply -f k8s/postgres.yaml
+          
+      - name: Wait for Postgres to be ready
+        run: |
+          kubectl wait --for=condition=ready pod -l app=postgres --timeout=60s
+
+      - name: Deploy eCommerce App to KinD
+        run: |
+          kubectl apply -f k8s/app-deployment.yaml
+          kubectl apply -f k8s/app-service.yaml
+
+      - name: Run Master Validation Script
+        run: |
+          chmod +x ./tests/lab3_test.sh
+          ./tests/lab3_test.sh
